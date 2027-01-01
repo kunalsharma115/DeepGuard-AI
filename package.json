@@ -1,0 +1,34 @@
+{
+  "name": "deepguard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DeepGuard AI - Full-Stack Deepfake Detection Platform",
+  "workspaces": [
+    "apps/web",
+    "apps/api",
+    "apps/mobile",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@deepguard/shared",
+    "build:api": "npm run build:shared && npm run build --workspace=@deepguard/api",
+    "build:web": "npm run build:shared && npm run build --workspace=@deepguard/web",
+    "build": "npm run build:shared && npm run build:api && npm run build:web",
+    "dev:api": "npm run dev --workspace=@deepguard/api",
+    "dev:web": "npm run dev --workspace=@deepguard/web",
+    "dev:mobile": "npm run start --workspace=@deepguard/mobile",
+    "dev:ml": "python -m uvicorn app.main:app --app-dir apps/ml-service --host 0.0.0.0 --port 8000 --reload",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run build:shared && npm run test --workspace=@deepguard/api && npm run test --workspace=@deepguard/web",
+    "prisma:generate": "npm run prisma:generate --workspace=@deepguard/api",
+    "prisma:migrate": "npm run prisma:migrate --workspace=@deepguard/api",
+    "prisma:seed": "npm run prisma:seed --workspace=@deepguard/api"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

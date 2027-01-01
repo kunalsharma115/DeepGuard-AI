@@ -1,0 +1,64 @@
+name: DeepGuard AI CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  node-checks:
+    name: TypeScript, Lint, Build & Tests
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://deepguard:deepguard_dev_pass@localhost:5432/deepguard?schema=public
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build:shared
+
+      - name: Validate and generate Prisma client
+        run: |
+          npm run prisma:validate --workspace=@deepguard/api
+          npm run prisma:generate --workspace=@deepguard/api
+
+      - name: Typecheck & lint all workspaces
+        run: npm run typecheck
+
+      - name: Build API and Web frontend
+        run: npm run build
+
+      - name: Run API and Web unit/integration tests
+        run: npm test
+
+  python-checks:
+    name: Python ML Service Checks & Pytest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: apps/ml-service/requirements.txt
+
+      - name: Install Python dependencies
+        run: pip install -r apps/ml-service/requirements.txt
+
+      - name: Syntax check ML service and training scripts
+        working-directory: apps/ml-service
+        run: python -m compileall app training tests
+
+      - name: Run pytest suite
+        working-directory: apps/ml-service
+        run: pytest -v

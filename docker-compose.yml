@@ -1,0 +1,87 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: deepguard-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-deepguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-deepguard_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-deepguard}
+    ports:
+      - "5432:5432"
+    volumes:
+      - deepguard_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-deepguard} -d ${POSTGRES_DB:-deepguard}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ml-service:
+    build:
+      context: ./apps/ml-service
+      dockerfile: Dockerfile
+    container_name: deepguard-ml-service
+    restart: unless-stopped
+    environment:
+      ML_DEFAULT_THRESHOLD: ${ML_DEFAULT_THRESHOLD:-0.5}
+      ML_VIDEO_MAX_FRAMES: ${ML_VIDEO_MAX_FRAMES:-16}
+      ML_VIDEO_SAMPLE_FPS: ${ML_VIDEO_SAMPLE_FPS:-1.0}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./apps/ml-service/checkpoints:/app/checkpoints
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: ./apps/api/Dockerfile
+    container_name: deepguard-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-deepguard}:${POSTGRES_PASSWORD:-deepguard_dev_pass}@postgres:5432/${POSTGRES_DB:-deepguard}?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-deepguard-dev-access-secret-change-in-production-32chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-deepguard-dev-refresh-secret-change-in-production-32chars}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      ML_SERVICE_URL: http://ml-service:8000
+      UPLOAD_STORAGE_DIR: /app/apps/api/uploads
+      FILE_RETENTION_DAYS: ${FILE_RETENTION_DAYS:-30}
+    ports:
+      - "4000:4000"
+    volumes:
+      - deepguard_uploads:/app/apps/api/uploads
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: ./apps/web/Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:4000/api}
+    container_name: deepguard-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+
+volumes:
+  deepguard_pgdata:
+  deepguard_uploads:

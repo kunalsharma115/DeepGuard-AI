@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "DeepGuard AI",
+    "slug": "deepguard-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "DeepGuard AI accesses your photo and video library to submit media for deepfake screening.",
+          "cameraPermission": "DeepGuard AI uses your camera to capture photos for deepfake screening."
+        }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.deepguard.mobile"
+    },
+    "android": {
+      "package": "com.deepguard.mobile"
+    }
+  }
+}
